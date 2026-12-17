@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Michael Philipp">
+<title>The mean and standard deviation: an interactive walkthrough</title>
+<style>
+:root{
+  color-scheme:light;
+  --ink:#1c2733; --soft:#55616d; --line:#d5dbe1; --wash:#f4f6f8; --paper:#fff;
+  --mean:#2a78d6; --dev:#c98500; --sq:#9d2a78; --sd:#00703c; --score:#3d4a57;
+  --accent:var(--score); --row:25px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:10px 16px 0;display:flex;flex-direction:column;min-height:min(100vh,780px)}
+h1{font-size:clamp(1.6rem,4.4vw,2.2rem);line-height:1.15;letter-spacing:-.015em;text-align:center;margin:6px 0 0;text-wrap:balance}
+h2{font-size:1.15rem;line-height:1.3;margin:0 0 4px}
+p{margin:0 0 8px;text-wrap:pretty}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid #9aa5b0;background:#fff;border-radius:6px;padding:5px 12px;min-height:36px}
+button:hover:not(:disabled){background:var(--wash)}
+button:disabled{cursor:default;color:#7a8590;border-color:var(--line)}
+button.go{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+button.go:hover:not(:disabled){background:#33414f}
+button.go:disabled{background:#e5e9ed;border-color:#e5e9ed;color:#68737e}
+:focus-visible{outline:3px solid var(--mean);outline-offset:2px}
+.m{font-family:"STIX Two Text",Cambria,Georgia,serif}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* top bar */
+.pick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px}
+.tabs{display:flex;gap:6px}
+.tabs button{font-weight:600;padding:5px 14px}
+.tabs button[aria-selected=true],.tabs button[aria-selected=true]:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+.try{margin-left:auto;display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.try input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+.short{display:none}
+
+/* Begin */
+#begin{max-width:860px;width:100%;margin:0 auto;padding-bottom:20px}
+.under{text-align:center;color:var(--soft);font-weight:600;margin-bottom:12px}
+.lede{max-width:66ch;margin:0 auto 16px}
+fieldset{border:0;margin:0 0 16px;padding:0}
+legend,.pickh{font-size:1.05rem;font-weight:700;padding:0;margin:0 0 6px}
+.modes,.sets{display:grid;gap:10px}
+.modes{grid-template-columns:1fr 1fr}
+.sets{grid-template-columns:repeat(3,1fr)}
+.modes label{display:flex;gap:10px;align-items:flex-start;border:1px solid #9aa5b0;border-radius:8px;padding:9px 12px;cursor:pointer}
+.modes label:hover{background:var(--wash)}
+.modes label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.modes input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ink);flex:none}
+.modes span span,.sets span{display:block;font-size:.92rem;color:var(--soft);font-weight:400}
+.modes b,.sets b{font-weight:600}
+.sets button{text-align:left;padding:11px 14px;border-radius:8px;line-height:1.35;display:block}
+.sets button.first{background:var(--ink);border-color:var(--ink);color:#fff}
+.sets button.first span{color:#d9dfe5}
+.sets button.first:hover{background:#33414f}
+
+/* practice scores */
+#own{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+#own .menu{position:relative}
+#own>button[aria-pressed=true],#own .menu>button[aria-pressed=true]{background:#e6eaee;border-color:var(--ink);font-weight:600}
+.pop{position:absolute;left:0;top:calc(100% + 4px);z-index:5;width:230px;background:#fff;border:1px solid #9aa5b0;border-radius:8px;box-shadow:0 6px 20px rgba(28,39,51,.16);padding:4px}
+#rndmenu button{display:block;width:100%;border:0;text-align:left;line-height:1.3;padding:8px 10px}
+#rndmenu span{display:block;font-size:.86rem;color:var(--soft)}
+#typebox{width:min(330px,calc(100vw - 32px));padding:12px}
+#typebox label{font-weight:600;display:block;margin-bottom:4px}
+#typebox input{width:100%;border:1px solid #77838f;border-radius:6px;padding:6px 10px;min-height:36px;margin-bottom:8px}
+#ownmsg{margin:0 0 8px;font-size:.9rem;color:var(--soft)}
+#ownmsg.bad{color:#a32020}
+
+/* steps */
+ol.steps{list-style:none;display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:4px;margin:0 0 10px;padding:0}
+.steps button{width:100%;border:0;border-top:4px solid var(--line);border-radius:0;padding:4px 3px;min-height:30px;font-size:.84rem;line-height:1.2;text-align:left;background:none;white-space:nowrap;color:var(--soft)}
+.steps button.done{border-top-color:#8d99a5}
+.steps button:disabled{color:#7a8590}
+.steps button[aria-current=step]{border-top-color:var(--accent);font-weight:700;color:var(--ink)}
+.steps .digit{display:none}
+
+/* words and formula */
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:start;min-height:138px;margin-bottom:6px}
+.words{max-width:64ch}
+#txt{font-size:1.06rem}
+#txt p{margin-bottom:4px}
+details{margin-top:2px}
+summary{cursor:pointer;font-weight:600;font-size:.95rem;color:var(--soft);min-height:28px;display:inline-flex;align-items:center;gap:6px;list-style:none;text-decoration:underline;text-underline-offset:3px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-weight:700;width:.8em;display:inline-block;text-decoration:none}
+details[open] summary::before{content:"−"}
+details p{padding-left:12px;border-left:3px solid var(--line);margin:4px 0 8px}
+.formula{justify-self:end;text-align:center;min-width:228px;padding:9px 14px;background:var(--wash);border-radius:8px}
+.eq{font-family:"STIX Two Text","Cambria Math",Cambria,Georgia,"Times New Roman",serif;font-size:1.45rem;display:inline-flex;align-items:center;gap:.3em;white-space:nowrap}
+.eq i{font-style:italic}
+.eq .frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.35}
+.eq .frac>.top{border-bottom:2px solid currentColor;padding:0 .25em .08em}
+.eq .frac>.bot{padding:.08em .25em 0}
+.eq .root{display:inline-flex;align-items:stretch}
+.eq .root svg{width:.62em;flex:none;overflow:visible}
+.eq .root>.in{border-top:2px solid currentColor;padding:.1em .1em 0}
+.eq sup{font-size:.62em;line-height:0}
+.eq .on{background:color-mix(in srgb,var(--accent) 16%,#fff);box-shadow:0 0 0 2px var(--accent);border-radius:4px}
+.sub{margin:6px 0 0;font-variant-numeric:tabular-nums;min-height:1.45em}
+.sub b{font-size:1.12rem}
+
+.ask{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:4px 0 0}
+.ask label{font-weight:600;flex-basis:100%}
+.ask input{width:110px;border:1px solid #77838f;border-radius:6px;padding:5px 10px;min-height:36px}
+#fb{margin:6px 0 0;padding-left:12px;border-left:4px solid #b7791f}
+#fb.ok{border-left-color:var(--sd)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+#cmp{--row:29px;font-size:1rem;width:auto;min-width:200px;margin:0 auto}
+#cmp th[scope=row]{font-style:italic}
+#cmp td:last-child{font-weight:700}
+#cmp tr:last-child>*{border-bottom:0}
+
+/* plot and table */
+.view{display:none}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:20px;align-items:start;border-top:1px solid var(--line);padding-top:8px}
+svg#plot{display:block;width:100%;user-select:none;-webkit-user-select:none}
+svg#plot text{font-family:inherit;fill:var(--ink)}
+.hit{cursor:ns-resize;touch-action:none}
+.locked .hit{cursor:default;touch-action:auto}
+#read{font-size:.9rem;color:var(--soft);min-height:1.45em;margin:0 0 4px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:.92rem;line-height:1.2}
+caption{text-align:left;font-size:.84rem;color:var(--soft);padding-bottom:2px}
+th,td{padding:0 8px;text-align:right;height:var(--row);border-bottom:1px solid #e8ecef;font-weight:400;white-space:nowrap}
+thead th{font-weight:600;border-bottom:2px solid var(--ink);vertical-align:bottom;padding-bottom:3px}
+thead i{font-family:"STIX Two Text",Cambria,Georgia,serif}
+th[scope=row]{text-align:left}
+td.num{padding-right:14px}
+td input{width:62px;text-align:right;border:1px solid #b9c2cb;border-radius:4px;padding:0 5px;height:calc(var(--row) - 4px);background:#fff;font-variant-numeric:tabular-nums}
+td input[readonly]{border-color:transparent;background:none}
+tbody tr.sel>*{background:#fff3cf}
+tfoot th,tfoot td{font-weight:600}
+tfoot tr:first-child>*{border-top:2px solid var(--ink)}
+tfoot small{font-weight:400;color:var(--soft)}
+td.now,th.now{background:color-mix(in srgb,var(--accent) 13%,#fff)}
+/* columns and rows appear when their step arrives, without moving anything else */
+.later{visibility:hidden}
+th.later,td.later,tr.later>*{border-color:transparent!important}
+
+/* Back and Next never move */
+.nav{position:sticky;bottom:0;z-index:4;margin:auto -16px 0;padding:8px 16px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.nav #where{color:var(--soft);font-size:.92rem;margin:0;white-space:nowrap}
+.nav button{white-space:nowrap}
+.nav #next{justify-self:end}
+.nav #back{justify-self:start}
+
+@media (max-width:820px){
+  .steps button{font-size:.78rem;white-space:normal}
+  .work{grid-template-columns:minmax(0,1fr);border-top:0;padding-top:0}
+  .view{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding:8px 0 6px}
+  .view button{min-height:34px;padding:4px 14px}
+  .view button[aria-pressed=true]{background:#e6eaee;border-color:var(--ink);font-weight:600}
+  .work.pic table,.work.tab .pane{display:none}
+  .work.tab .later{display:none}
+}
+@media (max-width:620px){
+  main{padding:8px 12px 0}
+  .nav{margin:auto -12px 0;padding:7px 12px;display:flex;justify-content:space-between}
+  .pick{gap:4px 8px;margin-bottom:6px}
+  .tabs button{padding:5px 11px;font-size:.94rem}
+  .pick .try{margin-left:0}
+  .pick:not(.home) .try{display:none}
+  .modes,.sets{grid-template-columns:1fr;gap:8px}
+  .lede{margin-bottom:12px}
+  .steps .digit{display:inline;font-size:.92rem}
+  .steps .name{display:none}
+  .steps button{text-align:center;min-height:28px;padding:2px 0}
+  ol.steps{gap:3px;margin-bottom:6px;grid-auto-columns:1fr}
+  .card{grid-template-columns:minmax(0,1fr);min-height:0}
+  #txt{font-size:1rem}
+  .formula{justify-self:stretch;display:flex;align-items:center;justify-content:space-evenly;gap:10px;min-width:0;padding:6px 10px}
+  .eq{font-size:1.2rem}
+  .sub{margin:0;min-height:0}
+  .long{display:none}
+  .short{display:inline}
+  .view .try{display:flex;margin-left:auto;min-height:34px;font-size:.94rem}
+  #where{font-size:.88rem}
+}
+@media (min-width:621px){.view .try{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="pick home" id="pick">
+    <div role="tablist" aria-label="Sections" class="tabs">
+      <button type="button" role="tab" id="tab-begin" data-tab="begin" aria-controls="begin">Begin</button>
+      <button type="button" role="tab" id="tab-gym" data-tab="gym" aria-controls="panel">Gym data</button>
+      <button type="button" role="tab" id="tab-own" data-tab="own" aria-controls="panel">Practice data</button>
+    </div>
+    <label class="try" id="trybar"><input type="checkbox" data-try> Let me work out each step first</label>
+  </div>
+
+  <section role="tabpanel" id="begin" aria-labelledby="tab-begin">
+    <h1>The mean and standard deviation</h1>
+    <p class="under">An interactive walkthrough</p>
+    <div class="lede">
+      <p>A mean tells you where a set of scores is centred. It says nothing about how spread out the scores are. Two tutorial groups could both average 65% on a test, one with every mark in the sixties and the other with marks from 35% to 95%. The <b>variance</b> and the <b>standard deviation</b> measure that difference, using how far each score sits from the mean.</p>
+      <p>This walkthrough builds both formulas one piece at a time and draws each piece, so you can see what the symbols do to the scores. There are six short steps.</p>
+    </div>
+    <fieldset>
+      <legend>How do you want to work?</legend>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="show" checked><span><b>Show me each step</b><span>Read through the working.</span></span></label>
+        <label><input type="radio" name="mode" value="try"><span><b>Let me work out each step first</b><span>Try each calculation, with hints. Nothing is marked or saved.</span></span></label>
+      </div>
+    </fieldset>
+    <h2 class="pickh">Choose your scores to begin</h2>
+    <div class="sets">
+      <button type="button" class="first" data-go="gym"><b>Gym data</b><span id="gymnote">Start here. The twelve gym scores from Unit 4.</span></button>
+      <button type="button" data-go="heights"><b>Heights</b><span>A second set to practise on. Six people’s heights.</span></button>
+      <button type="button" data-go="free"><b>Random or my own</b><span>Get a random set or type your own, then change the scores.</span></button>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel" hidden>
+    <div id="own" role="group" aria-label="Choose the practice scores">
+      <button type="button" id="hts">Heights</button>
+      <div class="menu">
+        <button type="button" id="rnd" aria-expanded="false" aria-controls="rndmenu">Random scores <span aria-hidden="true">▾</span></button>
+        <div id="rndmenu" class="pop" hidden>
+          <button type="button" data-spread="lo"><b>Close together</b><span>Scores near the mean</span></button>
+          <button type="button" data-spread="hi"><b>Spread out</b><span>Scores far from the mean</span></button>
+        </div>
+      </div>
+      <div class="menu">
+        <button type="button" id="typ" aria-expanded="false" aria-controls="typebox">My own <span aria-hidden="true">▾</span></button>
+        <div id="typebox" class="pop" hidden>
+          <label for="owntxt">Your scores</label>
+          <input id="owntxt" type="text" autocomplete="off" aria-describedby="ownmsg">
+          <p id="ownmsg" role="status"></p>
+          <button type="button" id="use" class="go">Use these scores</button>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps" id="steps" aria-label="Steps"></ol>
+
+    <div class="card" id="card">
+      <div class="words">
+        <div id="say" aria-live="polite"><h2 id="ttl"></h2><div id="txt"></div></div>
+        <div id="ask" class="ask" hidden>
+          <label for="ans" id="q"></label>
+          <input id="ans" type="text" inputmode="text" autocomplete="off">
+          <button type="button" class="go" id="check">Check</button>
+          <button type="button" id="show">Show me</button>
+        </div>
+        <p id="fb" role="status" hidden></p>
+        <details id="more"><summary id="moreq"></summary><p id="morea"></p></details>
+        <div class="acts" id="acts" hidden>
+          <button type="button" id="add2">Add 2 to every score</button>
+          <button type="button" id="twin"></button>
+          <button type="button" id="idea">Another idea</button>
+          <button type="button" id="reset">Put the scores back</button>
+        </div>
+      </div>
+      <div class="formula"><div id="eq" role="img"></div><p class="sub" id="sub"></p>
+        <table id="cmp" hidden><thead><tr><td></td><th scope="col">Before</th><th scope="col">Now</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="view" role="group" aria-label="Show the picture or the table">
+      <button type="button" data-view="pic">Picture</button>
+      <button type="button" data-view="tab">Table</button>
+      <label class="try"><input type="checkbox" data-try> Work it out first</label>
+    </div>
+    <div class="work pic" id="work">
+      <div class="pane"><svg id="plot" role="img"></svg><p id="read"></p></div>
+      <table>
+        <caption id="cap"></caption>
+        <thead><tr><th scope="col" style="text-align:left">Person</th><th scope="col">Score<br><i>X</i></th><th scope="col" id="h2c">Deviation<br><i>X</i> − <i>M</i></th><th scope="col" id="h3c">Squared<br>(<i>X</i> − <i>M</i>)²</th></tr></thead>
+        <tbody id="rows"></tbody><tfoot id="foot"></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <div class="nav" id="nav" hidden>
+    <button type="button" id="back">Back</button><p id="where"></p><button type="button" class="go" id="next"></button>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var MAXN=12, MINN=3;
+var GYM=[["Joe",0],["Amee",0],["Scott",1],["Sam",2],["Al",2],["Neil",2],["Erin",3],["Dawn",4],["Andie",4],["Pete",5],["Lena",7],["Eric",12]];
+var HEIGHTS=[158,166,167,177,178,180];
+var STEPS=["Scores","Mean","Deviations","Squares","Sum of squares","Variance","Standard deviation","Explore"];
+var EX=7; /* Explore follows the last step, for practice data only */
+var COL=["--score","--mean","--dev","--sq","--sq","--sq","--sd","--sd"];
+var LAST=6;
+
+/* each tab keeps its own scores and its own place in the steps */
+var KEEP=["names","x","base","dp","step","max","solved","src","spread"],tabs={};
+var S={page:"begin",view:"pic",idea:0,tab:"gym",src:"gym",spread:"hi",pair:null,names:[],x:[],base:[],dp:0,step:0,max:0,tryit:false,solved:{},sel:-1,drag:null,lay:null};
+
+/* ---------- numbers ---------- */
+function r(v,d){var k=Math.pow(10,d==null?2:d);return Math.round((v+(v<0?-1:1)*1e-9)*k)/k}
+function f(v){v=r(v);if(v===0)v=0;return String(v).replace("-","−")}
+function f2(v){return r(v).toFixed(2).replace("-","−")}
+function sum(a){return a.reduce(function(p,c){return p+c},0)}
+function stats(x){
+  var n=x.length,t=sum(x),m=t/n,d=x.map(function(v){var e=v-m;return Math.abs(e)<1e-9?0:e}),q=d.map(function(e){return e*e}),ss=sum(q),v=ss/(n-1);
+  return{n:n,t:t,m:m,d:d,q:q,ss:ss,v:v,sd:Math.sqrt(v)};
+}
+function word(n){return["","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"][n]||String(n)}
+function Cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function poss(i){return S.names[i]+"’s"}
+
+/* ---------- data ---------- */
+function gauss(){return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random())}
+function draw(mean,lo,hi){
+  for(var k=0;k<20000;k++){
+    var n=8,a=[],target=(lo+hi)/2;
+    for(var i=0;i<n-1;i++)a.push(Math.round(mean+gauss()*target));
+    a.push(mean*n-sum(a));
+    if(a.some(function(v){return v<0||v>14}))continue;
+    var s=stats(a).sd,inside=a.filter(function(v){return Math.abs(v-mean)<=s}).length;
+    if(s>=lo&&s<=hi&&inside>=5&&inside<=6)return a.sort(function(p,c){return p-c});
+  }
+  return lo<2?[mean-2,mean-1,mean-1,mean,mean,mean+1,mean+1,mean+2].map(Math.round):[1,2,4,5,7,8,10,11];
+}
+function newPair(){
+  var m,old=S.pair&&S.pair.m;
+  do{m=5+Math.floor(Math.random()*7)/2}while(m===old);
+  S.pair={m:m,lo:draw(m,1,1.8),hi:draw(m,3.6,4.8)};
+}
+function load(names,x,dp){
+  V=null;S.idea=0;S.names=names;S.x=x.slice();S.base=x.slice();S.dp=dp||0;S.sel=-1;S.lay=null;S.solved={};
+  if(S.tryit||S.step===EX)S.step=0;
+}
+function persons(n){var a=[];for(var i=1;i<=n;i++)a.push("Person "+i);return a}
+function park(){if(S.names.length){var o={};KEEP.forEach(function(k){o[k]=S[k]});tabs[S.tab]=o}}
+function fresh(){S.step=0;S.max=0;S.solved={}}
+/* open a tab where it was left, or start it */
+function tab(name,keep){
+  if(name==="begin"){park();S.page="begin";pages();return}
+  park();S.page="work";S.tab=name;S.sel=-1;S.drag=null;V=null;
+  if(tabs[name])KEEP.forEach(function(k){S[k]=tabs[name][k]});
+  else{
+    fresh();
+    if(name==="gym"){S.src="gym";load(GYM.map(function(g){return g[0]}),GYM.map(function(g){return g[1]}))}
+    else heights();
+  }
+  if(S.tryit)S.step=Math.min(S.step,reach());
+  pages();full();window.scrollTo(0,0);
+}
+function heights(){S.src="heights";load(persons(HEIGHTS.length),HEIGHTS)}
+function setTry(on){
+  S.tryit=on;S.solved={};for(var k in tabs)tabs[k].solved={};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-try]"),function(c){c.checked=on});
+  document.querySelector('[name=mode][value="'+(on?"try":"show")+'"]').checked=true;
+}
+function pages(){
+  var b=S.page==="begin";
+  $("begin").hidden=!b;$("panel").hidden=$("nav").hidden=b;$("trybar").hidden=b;$("pick").className="pick"+(b?" home":"");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(t){var on=t.dataset.tab===(b?"begin":S.tab);t.setAttribute("aria-selected",on);t.tabIndex=on?0:-1});
+  var g=tabs.gym;if(b)$("gymnote").textContent=g&&g.step>0?"Carry on from "+(g.step===LAST?"the last step":"step "+g.step)+".":"Start here. The twelve gym scores from Unit 4.";
+}
+/* random sets come in pairs with the same mean, one close together and one spread out */
+function random(spread){S.src="random";S.spread=spread;var a=S.pair[spread];load(persons(a.length),a)}
+function msg(t,bad){$("ownmsg").textContent=t;$("ownmsg").className=bad?"bad":""}
+function parseOwn(){
+  var parts=$("owntxt").value.replace(/−/g,"-").split(/[\s,;]+/).filter(Boolean),v=parts.map(Number);
+  var wrong=parts.filter(function(p,i){return!isFinite(v[i])});
+  if(wrong.length)return msg("“"+wrong[0]+"” is not a number. Use digits, separated by commas or spaces.",true);
+  if(v.length<MINN)return msg("Enter at least "+word(MINN)+" scores. You have entered "+v.length+".",true);
+  if(v.length>MAXN)return msg("Enter no more than "+word(MAXN)+" scores. You have entered "+v.length+".",true);
+  if(v.some(function(a){return Math.abs(a)>10000}))return msg("Keep each score between −10,000 and 10,000.",true);
+  var dp=0;v=v.map(function(a){return r(a)});v.forEach(function(a){var s=String(a).split(".")[1];dp=Math.max(dp,s?s.length:0)});
+  S.src="own";load(persons(v.length),v,dp);full();$("typ").focus()
+}
+
+/* ---------- what is on show ---------- */
+function allDone(){for(var i=1;i<=LAST;i++)if(!S.solved[i])return false;return true}
+function waiting(){return S.tryit&&S.step>0&&S.step<=LAST&&!S.solved[S.step]}
+function shown(){return waiting()?S.step-1:Math.min(S.step,LAST)}
+function locked(){return S.tab==="gym"||(S.tryit&&S.step>0&&!allDone())}
+/* the gym walkthrough runs in order; steps already seen can be revisited */
+function reach(){
+  var end=S.tab==="gym"?LAST:EX;
+  if(!S.tryit)return S.tab==="gym"?S.max:end;
+  for(var i=1;i<=LAST;i++)if(!S.solved[i])return i;
+  return end;
+}
+function far(st){var b=0;st.d.forEach(function(d,i){if(Math.abs(d)>Math.abs(st.d[b])+1e-9)b=i});return b}
+function asked(st){var i=st.d.findIndex(function(d){return d<0});return i<0?0:i}
+
+/* ---------- words ---------- */
+var gymlike=function(){return S.tab==="gym"};
+/* units, for the few sentences that need them */
+var UNITS={gym:["class","classes"],heights:["centimetre","centimetres"]};
+/* one main sentence or two per step, then an optional question with its answer */
+function body(k,st){
+  var n=st.n,i=far(st),same=st.ss<1e-9,u=UNITS[S.src],who=esc(S.names[i]),t="",q="",a="";
+  if(k===0){
+    t=gymlike()?"Twelve people went to the gym. These are the numbers of fitness classes they attended in one week. Each dot is one person."
+      :S.src==="heights"?"These are six people’s heights in centimetres. Each dot is one person."
+      :Cap(word(n))+" scores. Each dot is one person’s score.";
+    t+="</p><p>You will summarise them with two numbers, the mean and the standard deviation.";
+  }
+  if(k===1){
+    var bar=st.t>0&&S.x.every(function(v){return v>=0});
+    t="Add up all the scores, then divide by how many there are."+(bar?" <span class=long>The top bar is the total. The bottom bar shares it equally between "+word(n)+" people, and one share is the mean.</span>":"");
+    if(S.x.every(function(v){return Math.abs(v-st.m)>1e-9})){q="Why does nobody have this score?";a="The mean summarises all the scores. It does not have to equal any of them"+(gymlike()?", and nobody could attend 3.5 classes.":".")}
+  }
+  if(k===2){
+    t="Subtract the mean from each score. The answer is how far that score sits from the mean, with a minus sign if it is below.";
+    if(!same){q="Why do the deviations add up to zero?";a="The mean is the balance point. The two bars show that the distances below it add up to the same total as the distances above it. That is why you cannot measure spread by averaging the deviations."}
+  }
+  if(k===3){
+    t="Multiply each deviation by itself. Each deviation becomes the side of a square, and the area of the square is the squared deviation.";
+    if(!same){q="Why square them?";a="Some deviations are negative, so added together they cancel out. A negative number times itself is positive, so the squares cannot cancel."}
+  }
+  if(k===4){
+    t="Add up the areas of all the squares. This total is called the <b>sum of squares</b>.";
+    var sh=same?0:st.q[i]/st.ss;
+    if(sh>=.35){q="Why is "+who+"’s piece so big?";a="It is "+Math.round(sh*100)+"% of the total. Squaring makes one score a long way from the mean count for more than several scores close to it."}
+  }
+  if(k===5){
+    t="Share the total area into <i>N</i> − 1 equal parts, which is "+word(n-1)+" here. One part is the <b>variance</b>, about the area of an average square.";
+    q="Why is the variance hard to picture?";a="It is an area, so its units are squared"+(u?" "+u[1]:"")+". The next step fixes that. Unit 4 explains why you divide by <i>N</i> − 1 and not <i>N</i>.";
+  }
+  if(k===6){
+    var lo=st.m-st.sd,hi=st.m+st.sd,c=S.x.filter(function(v){return v>=lo-1e-9&&v<=hi+1e-9}).length;
+    t="Take the square root of the variance to get the side of that square. This is the <b>standard deviation</b>, the typical distance of a score from the mean.</p><p>In a report you would write <i>M</i> = "+f2(st.m)+", <i>SD</i> = "+f2(st.sd)+".";
+    if(same){q="Why is it 0?";a="Every score is the same, so there is no distance from the mean to measure."}
+    else{q="What does the shaded band show?";a="It runs one standard deviation below and above the mean, from "+f(lo)+" to "+f(hi)+(u?" "+u[1]:"")+". "+Cap(word(c))+" of the "+word(n)+" scores are inside it."}
+  }
+  return{t:"<p>"+t+"</p>",q:q,a:a};
+}
+/* Explore shows one idea at a time */
+function ideas(){
+  var b=stats(S.base),o=[];
+  if(b.ss>0)o.push({t:"Move "+esc(poss(far(b)))+" score in towards the others. Drag the dot, or type in the table. What happens to the mean and to the standard deviation?",
+    a:"The mean follows the score you moved. The standard deviation gets smaller, because that score is no longer so far from the rest."});
+  o.push({t:"Add 2 to every score. Which changes, the mean or the standard deviation?",b:"add2",
+    a:"The mean goes up by 2. The standard deviation stays the same, because every score is as far from the mean as it was before."});
+  if(S.src==="random")o.push({t:"This set has a partner with the same mean. Compare their standard deviations.",b:"twin",
+    a:"The spread-out set has the bigger standard deviation, because its scores sit further from the same mean."});
+  o.push({t:"What would the scores have to look like for the standard deviation to be 0? Try to make it happen.",
+    a:"Every score would have to be the same. Then every deviation is 0, and so is every square."});
+  return o;
+}
+function question(k,st){
+  var i=asked(st),nm=S.names[i];
+  return[null,
+   {t:"Add up all the scores, then divide by how many there are.",q:"What is the mean?"},
+   {t:"Subtract the mean from each score. Try one of them.",q:nm+" has a score of "+f(S.x[i])+" and the mean is "+f(st.m)+". What is "+nm+"’s deviation score?"},
+   {t:"Multiply each deviation by itself. Try the same person.",q:poss(i)+" deviation is "+f(st.d[i])+". What is it squared?"},
+   {t:"Add up the squared column in the table.",q:"What is the sum of squares?"},
+   {t:"Divide the sum of squares by <i>N</i> − 1.",q:"What is the variance, to two decimal places?"},
+   {t:"Take the square root of the variance.",q:"What is the standard deviation, to two decimal places?"}][k];
+}
+/* returns {ok,msg}; wrong answers that come from a known slip get their own reply */
+function mark(k,a,st){
+  var n=st.n,i=asked(st),d=st.d[i],x=S.x[i];
+  function near(v,tol){return Math.abs(a-v)<=(tol==null?.0151:tol)}
+  function loose(v){return Math.abs(a-v)<=Math.max(.0151,Math.abs(v)*.004)}
+  var right=[0,st.m,d,st.q[i],st.ss,st.v,st.sd][k];
+  var ok=k<=2?near(right):loose(right);
+  var sums={
+    1:f(st.t)+" ÷ "+n+" = "+f(st.m),
+    2:f(x)+" − "+(st.m<0?"("+f(st.m)+")":f(st.m))+" = "+f(d),
+    3:(d<0?"("+f(d)+")² ":f(d)+"² ")+"= "+f(st.q[i]),
+    4:"The squared deviations add up to "+f(st.ss),
+    5:f(st.ss)+" ÷ "+(n-1)+" = "+f(st.v),
+    6:"√"+f(st.v)+" = "+f(st.sd)};
+  if(ok)return{ok:true,msg:"Yes. "+sums[k]+"."};
+  var m=null;
+  if(k===1){
+    if(near(st.t))m="That is the sum of the scores. Divide it by the number of scores, "+n+".";
+    else if(near(st.t/(n-1)))m="You divided by "+(n-1)+". The mean divides by <i>N</i>, which is "+n+". <i>N</i> − 1 comes in later, for the variance.";
+    else m="Not quite. The scores add up to "+f(st.t)+" and there are "+n+" of them.";
+  }
+  if(k===2){
+    if(d!==0&&near(-d))m="The size is right and the sign is wrong. Take the mean away from the score, so a score below the mean gives a negative deviation.";
+    else if(near(x)||near(st.m))m="That is the "+(near(x)?"score":"mean")+". You want the distance between the score and the mean.";
+    else m="Not quite. Start from the score, "+f(x)+", and take away the mean, "+f(st.m)+".";
+  }
+  if(k===3){
+    if(near(-st.q[i]))m="The size is right and the sign is wrong. A negative number times a negative number is positive.";
+    else if(near(2*d)||near(-2*d))m="You doubled the deviation. Squaring multiplies it by itself.";
+    else m="Not quite. Multiply "+f(d)+" by "+f(d)+".";
+  }
+  if(k===4){
+    var abs=sum(st.d.map(Math.abs));
+    if(near(0)&&st.ss>.02)m="Zero is the sum of the deviations before squaring. Add up the squared column.";
+    else if(near(abs))m="You added the distances without squaring them. Add up the squared column.";
+    else m="Not quite. Check that you have included all "+n+" values in the squared column.";
+  }
+  if(k===5){
+    if(loose(st.ss/n))m="You divided by <i>N</i>, which is "+n+". This course and jamovi divide by <i>N</i> − 1, which is "+(n-1)+".";
+    else if(loose(st.ss))m="That is the sum of squares. Divide it by "+(n-1)+".";
+    else if(loose(st.sd))m="That is the standard deviation, which is the next step. The variance is the number before you take the square root.";
+    else m="Not quite. The sum of squares is "+f(st.ss)+" and <i>N</i> − 1 is "+(n-1)+".";
+  }
+  if(k===6){
+    if(loose(st.v))m="That is the variance. Take its square root.";
+    else if(loose(Math.sqrt(st.ss/n)))m="That is the square root of the version that divides by <i>N</i>. Use the variance from the last step, "+f(st.v)+".";
+    else if(loose(st.v*st.v))m="You squared the variance. Take its square root.";
+    else if(loose(st.v/2))m="You halved the variance. The square root is the number that gives "+f(st.v)+" when multiplied by itself.";
+    else m="Not quite. Which number, multiplied by itself, gives "+f(st.v)+"?";
+  }
+  return{ok:false,msg:m};
+}
+
+/* ---------- formula ---------- */
+function eqHTML(k){
+  function on(p,h){return'<span class="'+(p?"on":"")+'">'+h+"</span>"}
+  var X="<i>X</i>",M="<i>M</i>",N="<i>N</i>";
+  if(k<=1)return'<span class="eq">'+M+' = <span class="frac"><span class="top">'+on(0,"Σ"+X)+'</span><span class="bot">'+N+"</span></span></span>";
+  var dev="("+X+" − "+M+")";
+  var h=k===2?"Σ"+on(1,dev)+"<sup>2</sup>":k===3?"Σ"+on(1,dev+"<sup>2</sup>"):k===4?on(1,"Σ"+dev+"<sup>2</sup>"):"Σ"+dev+"<sup>2</sup>";
+  var fr='<span class="frac"><span class="top">'+h+'</span><span class="bot">'+on(k===5,N+" − 1")+"</span></span>";
+  if(k<6)return'<span class="eq"><span><i>s</i><sup>2</sup></span> = '+fr+"</span>";
+  return'<span class="eq"><i>SD</i> = <span class="root on"><svg viewBox="0 0 10 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24 L3 22 L6 39 L10 1" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><span class="in">'+fr+"</span></span></span>";
+}
+var EQSAY=["","The mean equals the sum of the scores, divided by the number of scores.",
+ "Variance formula with the deviation score, X minus M, highlighted.","Variance formula with the squared deviation highlighted.",
+ "Variance formula with the sum of the squared deviations highlighted.","Variance formula: the sum of the squared deviations, divided by N minus 1. The division is highlighted.",
+ "The standard deviation equals the square root of the variance: the sum of the squared deviations, divided by N minus 1."];
+EQSAY[0]=EQSAY[1];
+function subHTML(k,st){
+  var n=st.n;
+  return["<i class=m>N</i> = "+n,
+   f(st.t)+" ÷ "+n+" = <b>"+f(st.m)+"</b>",
+   "<i class=m>M</i> = "+f(st.m)+", deviations add to <b>0</b>",
+   "One square for each person",
+   "Sum of squares = <b>"+f(st.ss)+"</b>",
+   f(st.ss)+" ÷ "+(n-1)+" = <b>"+f(st.v)+"</b>",
+   "√"+f(st.v)+" = <b>"+f(st.sd)+"</b>"][k];
+}
+
+/* ---------- plot ---------- */
+function niceStep(range){var p=Math.pow(10,Math.floor(Math.log10(range/6))),q=range/6/p;return(q<=1?1:q<=2?2:q<=5?5:10)*p}
+function layout(st){
+  var W=Math.max(280,$("plot").parentNode.clientWidth),L=44,R=Math.max(64,(String(Math.round(Math.max.apply(0,S.x.map(Math.abs)))).length+7)*7.4+6),T=12,inner=W-L-R;
+  /* the axis and scale also cover the starting scores and both random sets, so squares can be compared before and after a change */
+  var refs=[S.x,S.base].concat(S.src==="random"?[S.pair.lo,S.pair.hi]:[]),rs=refs.map(stats),every=[].concat.apply([],refs);
+  var mn=Math.min.apply(0,every),mx=Math.max.apply(0,every);
+  var a=Math.min.apply(0,[mn].concat(rs.map(function(q){return q.m-q.sd}))),b=Math.max.apply(0,[mx].concat(rs.map(function(q){return q.m+q.sd}))),rg=b-a;
+  if(rg<1e-9){rg=Math.max(2,Math.abs(mn)*.1);a-=rg/2;b+=rg/2}
+  var t=niceStep(rg),lo=Math.floor((a-t*.5)/t)*t,hi=Math.ceil((b+t*.5)/t)*t;
+  if(a>=0&&(lo<0||a<=rg))lo=0;
+  if(mn>=0&&a<0)lo=Math.floor(a/t)*t;
+  if(S.src==="random"&&mn>=0&&b<=16){lo=0;hi=16;t=2}
+  var n=st.n,H=Math.max(130,Math.min(300,S.room-134)),u,s;
+  for(;;){
+    u=H/(hi-lo);s=52;var fits=true;
+    rs.forEach(function(q){
+      q.d.forEach(function(d,i){if(i)s=Math.min(s,(inner-10-Math.abs(d)*u)/i)});
+      s=Math.min(s,(inner-26-q.sd*u)/(n-1));
+      if(10+Math.abs(q.d[0])*u>inner)fits=false;
+    });
+    if((s>=(W<420?11:17)&&fits)||H<110)break;
+    H-=10;
+  }
+  s=Math.max(8,s);
+  return{W:W,L:L,R:R,T:T,H:H,lo:lo,hi:hi,t:t,u:u,s:s,inner:inner,n:n};
+}
+var V=null,anim=0;
+function target(k){return{m:k>=1?1:0,dv:k>=2?1:0,sg:k>=3?1:0,so:k>=3&&k<=4?1:0,ty:k>=5?1:0,bd:k>=6?1:0}}
+var still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)");
+function animate(){
+  var to=target(shown()),from=V||to,t0=null;cancelAnimationFrame(anim);
+  if(!V||(still&&still.matches)){V=to;paint();return}
+  function tick(now){
+    if(t0===null)t0=now;var p=Math.min(1,(now-t0)/600),e=1-Math.pow(1-p,3),c={};
+    for(var key in to)c[key]=from[key]+(to[key]-from[key])*e;
+    V=c;paint();if(p<1)anim=requestAnimationFrame(tick);
+  }
+  anim=requestAnimationFrame(tick);
+}
+function paint(){
+  var st=stats(S.x),k=shown();
+  if(!S.lay||S.lay.n!==st.n)S.lay=layout(st);
+  var g=S.lay,o=[],n=st.n;
+  var Y=function(v){return g.T+(g.hi-v)*g.u},X=function(i){return g.L+10+i*g.s},yb=g.T+g.H,x1=g.L+g.inner;
+  var c=function(v){return"var("+v+")"};
+  function line(a,b,cc,d,col,w,extra){o.push('<line x1="'+a+'" y1="'+b+'" x2="'+cc+'" y2="'+d+'" stroke="'+col+'" stroke-width="'+w+'" '+(extra||"")+"/>")}
+  function text(x,y,t,size,anchor,extra){o.push('<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+(anchor||"start")+'" '+(extra||"")+">"+t+"</text>")}
+  /* axis */
+  for(var v=g.lo,z=0;v<=g.hi+g.t*1e-6&&z<40;v+=g.t,z++){line(g.L,Y(v),x1,Y(v),"#e6eaee",1);text(g.L-8,Y(v)+4,f(v),12,"end",'style="fill:var(--soft)"')}
+  line(g.L,yb,x1,yb,"#8d99a5",1);
+  text(12,g.T+g.H/2,gymlike()?"Classes in the week":S.src==="heights"?"Height (cm)":"Score",12,"middle",'style="fill:var(--soft)" transform="rotate(-90 12 '+(g.T+g.H/2)+')"');
+  /* band */
+  if(V.bd>.01){
+    o.push('<g opacity="'+V.bd+'"><rect x="'+g.L+'" y="'+Y(st.m+st.sd)+'" width="'+g.inner+'" height="'+Math.max(0,2*st.sd*g.u)+'" fill="var(--sd)" opacity=".13"/>');
+    if(st.sd*g.u>16){text(x1+6,Y(st.m+st.sd)+4,"+1 <tspan font-style=italic>SD</tspan>".replace("=italic",'="italic"'),12);text(x1+6,Y(st.m-st.sd)+4,'−1 <tspan font-style="italic">SD</tspan>',12)}
+    o.push("</g>");
+  }
+  /* squares, largest first so small ones stay visible */
+  if(V.so>.01)st.d.map(function(d,i){return i}).sort(function(a,b){return st.q[b]-st.q[a]}).forEach(function(i){
+    var a=Math.abs(st.d[i])*g.u;if(a<.5)return;
+    o.push('<rect x="'+X(i)+'" y="'+(st.d[i]>0?Y(S.x[i]):Y(st.m))+'" width="'+a*V.sg+'" height="'+a+'" fill="var(--sq)" fill-opacity="'+(i===S.sel?.45:.16)+'" stroke="var(--sq)" stroke-width="'+(i===S.sel?2.5:1.25)+'" opacity="'+V.so+'"/>');
+  });
+  /* deviations */
+  if(V.dv>.01)st.d.forEach(function(d,i){if(d)line(X(i),Y(st.m),X(i),Y(st.m+d*V.dv),c("--dev"),i===S.sel?4:2.5,(d<0?'stroke-dasharray="4 3" ':"")+'opacity="'+(k>=5?.35:1)+'"')});
+  /* mean */
+  if(V.m>.01){line(g.L,Y(st.m),x1,Y(st.m),c("--mean"),2.5,'opacity="'+V.m+'"');text(x1+6,Y(st.m)+4,'<tspan font-style="italic">M</tspan> = '+f(st.m),13,"start",'font-weight="600" opacity="'+V.m+'"')}
+  /* typical square */
+  if(V.ty>.01&&st.sd>0){
+    var a=st.sd*g.u,tx=X(n-1)+16;
+    o.push('<g opacity="'+V.ty+'"><rect x="'+tx+'" y="'+(Y(st.m)-a)+'" width="'+a+'" height="'+a+'" fill="var(--sq)" fill-opacity=".28" stroke="var(--sq)" stroke-width="2"/>');
+    if(a>44&&k<6)text(tx+a/2,Y(st.m)-a/2+5,f(st.v),14,"middle",'font-weight="600"');
+    o.push("</g>");
+    if(V.bd>.01){o.push('<g opacity="'+V.bd+'">');line(tx,Y(st.m),tx,Y(st.m)-a,c("--sd"),5);if(a>30)text(tx+9,Y(st.m)-a/2+5,f(st.sd),14,"start",'font-weight="600"');o.push("</g>")}
+  }
+  /* dots and names */
+  var small=S.names.map(function(s){return s.replace("Person ","P")}),wide=Math.max.apply(0,small.map(function(s){return s.length}))*6.6;
+  S.x.forEach(function(v,i){
+    o.push('<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(i===S.sel?7:5.5)+'" fill="var(--score)" stroke="#fff" stroke-width="2"/>');
+    var rot=wide>g.s-3;
+    if(rot&&g.s<14)return; /* too narrow for names; the table and the line under the plot identify each person */
+    text(X(i),yb+(rot?12:17),esc(small[i]),12,rot?"end":"middle",(rot?'transform="rotate(-50 '+X(i)+" "+(yb+12)+')" ':"")+(i===S.sel?'font-weight="700"':'style="fill:var(--soft)"'));
+  });
+  S.x.forEach(function(v,i){o.push('<circle class="hit" data-i="'+i+'" cx="'+X(i)+'" cy="'+Y(v)+'" r="'+Math.max(11,Math.min(18,g.s*.6))+'" fill="transparent"/>')});
+  /* bars under the plot */
+  var by=yb+56,bw=g.W-8,bx=4;
+  function pieces(y,vals,tot,col,label,who,split){
+    text(bx,y-6,label,13);var x=bx;
+    vals.forEach(function(p,j){if(p<=0)return;var w=p/tot*bw,hot=who&&who[j]===S.sel;
+      o.push('<rect x="'+x+'" y="'+y+'" width="'+Math.max(.5,w-2)+'" height="18" fill="'+col+'" fill-opacity="'+(split?(j===0?1:.28):(hot?1:.55))+'"/>');x+=w});
+  }
+  var all=st.d.map(function(d,i){return i}),nn=S.x.every(function(v){return v>=0})&&st.t>0,eq=function(m,v){var q=[];for(var i=0;i<m;i++)q.push(v);return q};
+  if(k===1&&nn){pieces(by,S.x,st.t,c("--score"),"All the scores added up: "+f(st.t),all);pieces(by+44,eq(n,st.m),st.t,c("--mean"),"Shared equally: "+n+" parts of "+f(st.m),null,true)}
+  if(k===2&&st.ss>0){
+    var A=all.filter(function(i){return st.d[i]<0}),B=all.filter(function(i){return st.d[i]>0}),ab=function(i){return Math.abs(st.d[i])},half=sum(B.map(ab));
+    pieces(by,A.map(ab),half,c("--dev"),"Distances below the mean: "+f(half),A);pieces(by+44,B.map(ab),half,c("--dev"),"Distances above the mean: "+f(half),B);
+  }
+  if(k===3&&st.ss>0){var i=S.sel>=0?S.sel:far(st),e=f(Math.abs(st.d[i]));text(bx,by+14,esc(S.names[i])+": a square with sides of "+e,15);text(bx,by+38,e+" × "+e+" = "+f(st.q[i]),17,"start",'font-weight="600"')}
+  if(k>=4&&st.ss>0)pieces(by,st.q,st.ss,c("--sq"),"All the squares added up: "+f(st.ss),all);
+  if(k>=5&&st.ss>0)pieces(by+44,eq(n-1,st.v),st.ss,c("--sq"),"Shared into "+(n-1)+" equal parts of "+f(st.v),null,true);
+  var H=by+66,el=$("plot");
+  el.setAttribute("viewBox","0 0 "+g.W+" "+H);el.setAttribute("height",H);el.innerHTML=o.join("");
+  el.setAttribute("aria-label","Plot of "+n+" scores from "+f(Math.min.apply(0,S.x))+" to "+f(Math.max.apply(0,S.x))+(k>=1?", with the mean marked at "+f(st.m):"")+(k>=2?", and each score’s distance from the mean drawn as a line":"")+(k>=3&&k<5?" and as a square":"")+(k>=5?". One square has the area of the variance, "+f(st.v):"")+(k>=6?", and its side is the standard deviation, "+f(st.sd):"")+". The table has every value.");
+}
+
+/* ---------- table ---------- */
+function buildRows(){
+  $("rows").innerHTML=S.names.map(function(nm,i){return'<tr data-i="'+i+'"><th scope="row">'+esc(nm)+'</th>'+(gymlike()?'<td class="num"></td>':'<td><input type="text" inputmode="text" data-i="'+i+'" aria-label="Score for '+esc(nm)+'" autocomplete="off"></td>')+'<td></td><td></td></tr>'}).join("");
+}
+function fillTable(){
+  var st=stats(S.x),k=shown(),lk=locked();
+  function cell(td,at,v){td.innerHTML=f(v);td.className=(k<at?"later":k===at?"now":"")}
+  Array.prototype.forEach.call($("rows").children,function(tr,i){
+    var inp=tr.querySelector("input");
+    if(!inp)tr.cells[1].textContent=f(S.x[i]);
+    else{if(document.activeElement!==inp||S.drag!==null)inp.value=String(S.x[i]).replace("-","−");inp.readOnly=lk}
+    cell(tr.cells[2],2,st.d[i]);cell(tr.cells[3],3,st.q[i]);
+    tr.className=i===S.sel?"sel":"";
+  });
+  $("h2c").className=k<2?"later":"";$("h3c").className=k<3?"later":"";
+  function td(at,v){return'<td class="'+(k<at?"later":k===at?"now":"")+'">'+v+"</td>"}
+  function tr(at,h,c){return'<tr class="'+(k<at?"later":"")+'">'+h+c+"</tr>"}
+  var no="<td></td>";
+  $("foot").innerHTML=tr(1,'<th scope="row">Sum</th>',td(1,f(st.t))+td(2,"0")+td(4,f(st.ss)))
+   +tr(1,'<th scope="row">Mean <small>÷ '+st.n+"</small></th>",td(1,f(st.m))+no+no)
+   +tr(5,'<th scope="row" colspan="3">Variance <small>÷ '+(st.n-1)+"</small></th>",td(5,f(st.v)))
+   +tr(6,'<th scope="row" colspan="3">Standard deviation <small>√</small></th>',td(6,f(st.sd)));
+  var seen=(k>=1?[st.m]:[]).concat(k>=2?st.d:[],k>=3?st.q:[]),rd=seen.some(function(v){return Math.abs(v-r(v))>1e-6});
+  $("cap").textContent=(gymlike()?"Fitness classes in one week":S.src==="heights"?"Heights in cm":"Scores")+(rd?", shown to 2 decimal places":"");
+}
+function readout(){
+  var i=S.sel,k=shown(),st=stats(S.x);
+  $("read").textContent=i<0?(locked()?"Point to or tap a dot to pick out one person.":"Drag a dot up or down to change a score.")
+    :S.names[i]+": score "+f(S.x[i])+(k>=2?", deviation "+f(st.d[i]):"")+(k>=3?", squared "+f(st.q[i]):"");
+}
+
+/* ---------- panels ---------- */
+var TITLE=["The scores","The mean","The deviation scores","The squared deviations","The sum of squares","The variance","The standard deviation","Now change the scores"];
+function panels(){
+  var st=stats(S.x),k=S.step,w=waiting(),ex=k===EX,list=ex?ideas():null,id=ex?list[S.idea%list.length]:null,b=body(k,st);
+  $("ttl").textContent=(k>0&&k<=LAST?"Step "+k+". ":"")+TITLE[k];
+  var q=w?question(k,st):null,html=w?"<p>"+q.t+"</p>":ex?"<p>"+id.t+"</p>":b.t;
+  if($("txt").dataset.h!==html){$("txt").innerHTML=html;$("txt").dataset.h=html}
+  var mq=w?"":ex?"Check your thinking":b.q;
+  $("more").hidden=!mq;$("moreq").textContent=mq;$("morea").innerHTML=ex?id.a:b.a;
+  $("ask").hidden=!w;if(w)$("q").textContent=q.q;
+  var kk=Math.min(k,LAST);
+  $("eq").innerHTML=eqHTML(kk);$("eq").setAttribute("aria-label",EQSAY[kk]);
+  $("sub").innerHTML=w?"":subHTML(kk,st);
+  document.documentElement.style.setProperty("--accent","var("+COL[k]+")");
+  /* Back, place, Next */
+  var end=gymlike()?LAST:EX;
+  $("back").textContent=k===0?"Begin":"Back";
+  $("where").textContent=k===0?"The scores":ex?"Explore":"Step "+k+" of "+LAST;
+  $("next").hidden=k===EX;$("next").disabled=w;
+  $("next").innerHTML=k===0?"Start with the mean":k===LAST?(gymlike()?"Practise with heights":"Now change the scores"):ex?"Next":'Next<span class="long">: '+STEPS[k+1].toLowerCase()+"</span>";
+  Array.prototype.forEach.call($("steps").querySelectorAll("button"),function(b,i){
+    b.parentNode.hidden=i>end;b.disabled=i>reach();b.className=i<k?"done":"";if(i===k)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");
+  });
+  /* practice scores */
+  $("panel").setAttribute("aria-labelledby","tab-"+S.tab);$("own").hidden=gymlike();
+  $("hts").setAttribute("aria-pressed",S.src==="heights");$("rnd").setAttribute("aria-pressed",S.src==="random");$("typ").setAttribute("aria-pressed",S.src==="own");
+  var edited=S.x.some(function(v,j){return v!==S.base[j]});
+  $("work").className="work "+S.view+(locked()?" locked":"");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-view]"),function(v){v.setAttribute("aria-pressed",v.dataset.view===S.view)});
+  $("acts").hidden=!ex;$("cmp").hidden=!ex;$("eq").hidden=$("sub").hidden=ex;$("reset").hidden=!edited;
+  if(ex){
+    $("add2").hidden=id.b!=="add2";$("twin").hidden=id.b!=="twin"||edited;
+    $("twin").textContent="Show the "+(S.spread==="lo"?"spread-out":"close-together")+" set";
+    var o=stats(S.base);
+    var row=function(h,a,b){return'<tr><th scope="row">'+h+"</th><td>"+f2(a)+"</td><td>"+f2(b)+"</td></tr>"};
+    $("cmp").tBodies[0].innerHTML=row("M",o.m,st.m)+row("SD",o.sd,st.sd);
+  }
+}
+/* on a small screen, show the table when the question needs it and the picture otherwise */
+function pickView(){S.view=waiting()&&(S.step===1||S.step===4)?"tab":"pic"}
+/* size the plot and the table rows to the space left on the screen */
+function room(){
+  if(S.page!=="work")return;
+  var vh=Math.max(480,Math.min(window.innerHeight,780)),small=window.innerWidth<=820,card=$("card"),open=$("more").open;
+  var top=card.getBoundingClientRect().top+window.scrollY,ch=window.innerWidth<=620?176:small?150:144;
+  var left=vh-top-ch-$("nav").offsetHeight-(small?52:16);
+  S.room=Math.max(264,left-26);
+  var n=S.x.length+(small?2:4);
+  document.documentElement.style.setProperty("--row",Math.max(small?21:20,Math.min(27,Math.floor((left-58)/n)))+"px");
+}
+function light(){fillTable();readout();panels()}
+function full(){closeMenu();buildRows();S.lay=null;pickView();$("more").open=false;$("fb").hidden=true;$("ans").value="";light();room();animate()}
+var touch=window.matchMedia&&matchMedia("(pointer: coarse)").matches;
+function ready(){if(waiting()&&!touch)$("ans").focus({preventScroll:true})}
+function go(k){
+  S.step=Math.max(0,Math.min(reach(),k));$("fb").hidden=true;$("ans").value="";$("more").open=false;pickView();
+  light();S.lay=null;animate();if(window.scrollY>0)window.scrollTo(0,0);ready();
+}
+function select(i){if(i===S.sel)return;S.sel=i;Array.prototype.forEach.call($("rows").children,function(tr,j){tr.className=j===i?"sel":""});readout();if(V)paint()}
+
+/* ---------- events ---------- */
+$("steps").innerHTML=STEPS.map(function(s,i){var num=i>0&&i<=LAST;return'<li><button type="button" aria-label="'+(num?"Step "+i+": ":"")+s+'"><span class="digit">'+(i===EX?"+":i)+'</span><span class="name">'+(num?i+" ":"")+s+"</span></button></li>"}).join("");
+Array.prototype.forEach.call($("steps").querySelectorAll("button"),function(b,i){b.onclick=function(){go(i)}});
+var TABS=["begin","gym","own"];
+Array.prototype.forEach.call(document.querySelectorAll("[data-tab]"),function(b){
+  b.onclick=function(){if(b.getAttribute("aria-selected")!=="true")tab(b.dataset.tab)};
+  b.onkeydown=function(e){var d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;e.preventDefault();var to=TABS[(TABS.indexOf(b.dataset.tab)+d+3)%3];tab(to);$("tab-"+to).focus()};
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-go]"),function(b){b.onclick=function(){
+  var g=b.dataset.go,o=tabs.own;
+  if(g==="gym")tab("gym");
+  else{
+    /* pick up where they left off if these scores are already in use, otherwise load them */
+    if(!o||(g==="heights")!==(o.src==="heights")){
+      tab("own");fresh();if(g==="heights")heights();else{newPair();random("hi")}
+      full();
+    }else tab("own");
+  }
+  $("next").disabled?ready():$("next").focus({preventScroll:true});
+}});
+Array.prototype.forEach.call(document.querySelectorAll("[name=mode]"),function(m){m.onchange=function(){setTry(m.value==="try")}});
+Array.prototype.forEach.call(document.querySelectorAll("[data-try]"),function(c){c.onchange=function(){
+  setTry(c.checked);if(S.tryit)S.step=1;S.max=Math.max(S.max,S.step);full();ready();
+}});
+Array.prototype.forEach.call(document.querySelectorAll("[data-view]"),function(b){b.onclick=function(){S.view=b.dataset.view;panels();if(S.view==="pic"){S.lay=null;paint()}}});
+/* the two pop-up menus */
+var POPS=[["rnd","rndmenu"],["typ","typebox"]];
+function closeMenu(){POPS.forEach(function(p){$(p[1]).hidden=true;$(p[0]).setAttribute("aria-expanded","false")})}
+POPS.forEach(function(p){
+  var b=$(p[0]),m=$(p[1]);
+  b.onclick=function(){
+    var open=m.hidden;closeMenu();if(!open)return;
+    if(p[0]==="typ"){$("owntxt").value=S.x.join(", ");msg("Type "+MINN+" to "+MAXN+" scores, separated by commas or spaces.")}
+    m.hidden=false;b.setAttribute("aria-expanded","true");m.style.transform="";
+    var over=m.getBoundingClientRect().right-document.documentElement.clientWidth+8;if(over>0)m.style.transform="translateX("+-over+"px)";
+    if(p[0]==="typ"){$("owntxt").focus();$("owntxt").select()}else m.querySelector("button").focus();
+  };
+  b.parentNode.addEventListener("keydown",function(e){if(e.key==="Escape"&&!m.hidden){closeMenu();b.focus()}});
+  b.parentNode.addEventListener("focusout",function(e){if(e.relatedTarget&&!b.parentNode.contains(e.relatedTarget))closeMenu()});
+});
+document.addEventListener("pointerdown",function(e){if(!e.target.closest(".menu"))closeMenu()});
+$("hts").onclick=function(){heights();full()};
+Array.prototype.forEach.call(document.querySelectorAll("[data-spread]"),function(b){b.onclick=function(){newPair();random(b.dataset.spread);full();$("rnd").focus()}});
+$("twin").onclick=function(){var id=S.idea,done=S.solved;random(S.spread==="lo"?"hi":"lo");S.solved=done;S.step=EX;S.idea=id;full();$("twin").focus({preventScroll:true})};
+$("idea").onclick=function(){S.idea=(S.idea+1)%ideas().length;$("more").open=false;panels()};
+/* plain buttons, not forms: some embeds block form submission */
+function enter(el,fn){el.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fn()}})}
+$("use").onclick=parseOwn;enter($("owntxt"),parseOwn);
+$("back").onclick=function(){if(S.step===0){tab("begin");$("tab-begin").focus()}else go(S.step-1)};
+$("next").onclick=function(){
+  if(gymlike()&&S.step===LAST){setTry(true);tab("own");fresh();heights();full();return}
+  S.max=Math.max(S.max,S.step+1);go(S.step+1);if($("next").hidden)$("idea").focus({preventScroll:true});
+};
+function reveal(t,ok){S.solved[S.step]=1;S.max=Math.max(S.max,S.step);pickView();light();animate();$("fb").innerHTML=t;$("fb").className=ok?"ok":"";$("fb").hidden=!t;$("next").focus({preventScroll:true})}
+$("check").onclick=check;enter($("ans"),check);
+function check(){
+  var raw=$("ans").value.trim().replace(/−/g,"-").replace(/^\+/,""),a=raw===""?NaN:Number(raw),fb=$("fb");
+  if(!isFinite(a)){fb.textContent="Type a number, such as 3.5 or -2.";fb.className="";fb.hidden=false;return}
+  var m=mark(S.step,a,stats(S.x));
+  if(m.ok)reveal(m.msg,true);else{fb.innerHTML=m.msg;fb.className="";fb.hidden=false;$("ans").select()}
+}
+$("show").onclick=function(){reveal("")};
+$("add2").onclick=function(){S.x=S.x.map(function(v){return r(v+2)});S.lay=null;light();paint()};
+$("reset").onclick=function(){S.x=S.base.slice();S.lay=null;light();paint()};
+$("rows").addEventListener("input",function(e){
+  var i=+e.target.dataset.i,raw=e.target.value.trim().replace(/−/g,"-"),v=Number(raw);
+  if(raw===""||!isFinite(v)||Math.abs(v)>10000||locked())return;
+  S.x[i]=r(v);S.lay=null;light();paint();
+});
+$("rows").addEventListener("focusout",function(){setTimeout(fillTable,0)});
+$("rows").addEventListener("focusin",function(e){var t=e.target.closest("tr");if(t)select(+t.dataset.i)});
+$("rows").addEventListener("pointerover",function(e){if(e.pointerType!=="mouse")return;var t=e.target.closest("tr");if(t)select(+t.dataset.i)});
+$("rows").addEventListener("pointerleave",function(){select(-1)});
+var P=$("plot");
+P.addEventListener("pointerdown",function(e){
+  var h=e.target.closest&&e.target.closest(".hit");if(!h)return;var i=+h.dataset.i;select(i);if(locked())return;
+  cancelAnimationFrame(anim);V=target(shown());S.drag=i;P.setPointerCapture(e.pointerId);e.preventDefault();
+});
+P.addEventListener("pointermove",function(e){
+  if(S.drag===null){var h=e.target.closest&&e.target.closest(".hit");select(h?+h.dataset.i:-1);return}
+  var g=S.lay,y=e.clientY-P.getBoundingClientRect().top,v=g.hi-(y-g.T)/g.u,q=Math.pow(10,-S.dp);
+  v=r(Math.round(Math.max(g.lo,Math.min(g.hi,v))/q)*q,S.dp);
+  if(Math.min.apply(0,S.base)>=0)v=Math.max(0,v);
+  if(v!==S.x[S.drag]){S.x[S.drag]=v;light();paint()}
+});
+function drop(){if(S.drag===null)return;S.drag=null;S.lay=null;light();paint()}
+P.addEventListener("pointerup",drop);P.addEventListener("pointercancel",drop);
+P.addEventListener("pointerleave",function(){if(S.drag===null)select(-1)});
+var lastW="";
+function fit(){
+  if(S.page!=="work")return;
+  var w=P.parentNode.clientWidth+"x"+window.innerHeight+"x"+window.innerWidth;if(w===lastW)return;lastW=w;
+  room();S.lay=null;if(V&&P.parentNode.clientWidth)paint();
+}
+if(window.ResizeObserver)new ResizeObserver(fit).observe(P.parentNode);
+window.addEventListener("resize",fit);
+
+pages();
+/* a link ending in #gym or #heights opens those scores directly; #heights starts with "work out each step first" on */
+var at=location.hash.slice(1);
+if(at==="gym"||at==="heights"){if(at==="heights")setTry(true);document.querySelector('[data-go="'+at+'"]').click()}
+})();
+</script>
+</body>
+</html>
